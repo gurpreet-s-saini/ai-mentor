@@ -82,19 +82,19 @@ export default function TopicWorkspaceView({
 
   if (!plan) {
     return (
-      <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
-        <h2 className="text-lg font-semibold text-slate-900">
-          No active study plan selected
+      <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center dark:border-slate-800 dark:bg-slate-900">
+        <h2 className="text-lg font-semibold text-slate-900 dark:text-slate-100">
+          No active interview prep plan selected
         </h2>
-        <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
-          Generate a tailored day-by-day curriculum to explore structured lessons, syntax-highlighted code walkthroughs, and track your completion progress.
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600 dark:text-slate-400">
+          Generate an India interview-readiness schedule with top repeatedly asked questions, follow-up cross-questions, and concise model answers.
         </p>
         <button
           type="button"
           onClick={onGoToPlanner}
-          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500 whitespace-nowrap shrink-0 cursor-pointer"
         >
-          Create Study Plan
+          Create Interview Prep Plan
           <ArrowRight className="h-4 w-4" />
         </button>
       </div>
@@ -161,26 +161,35 @@ export default function TopicWorkspaceView({
 
   const totalTasks = allTasks.length;
   const completedTasks = allTasks.filter((t) => t.status === 'completed').length;
+  const taskNumberMap = new Map(allTasks.map((t, idx) => [t.id, idx + 1]));
 
   return (
     <div className="space-y-6">
       {/* Plan Summary & Progress Bar */}
-      <section className="rounded-xl border border-slate-200 bg-white p-6">
+      <section className="rounded-xl border border-slate-200 bg-white p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="max-w-3xl">
-            <div className="text-xs text-slate-500 tabular-nums">
-              <span className="capitalize">{plan.level}</span>
-              <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+            <div className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              <span>{plan.experience_years || plan.level}</span>
+              {plan.interview_region && (
+                <>
+                  <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                  <span className="font-medium text-teal-800 dark:text-teal-300">
+                    {plan.interview_region} Interview Pattern
+                  </span>
+                </>
+              )}
+              <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
               <span>{plan.total_days} days</span>
-              <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+              <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
               <span>{plan.hours_per_day}h/day</span>
-              <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+              <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
               <span className="font-mono">{plan.llm_provider}/{plan.llm_model}</span>
             </div>
-            <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-900">
+            <h1 className="mt-1 text-2xl font-bold tracking-tight text-teal-950 dark:text-teal-100">
               {plan.topic}
             </h1>
-            <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+            <p className="mt-1.5 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
               {plan.summary}
             </p>
           </div>
@@ -189,7 +198,7 @@ export default function TopicWorkspaceView({
             <button
               type="button"
               onClick={onGoToCalendar}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Calendar className="h-3.5 w-3.5" />
               View Calendar
@@ -199,48 +208,48 @@ export default function TopicWorkspaceView({
               onClick={onGoToInterview}
               className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                 plan.is_completed
-                  ? 'bg-emerald-700 text-white hover:bg-emerald-800'
-                  : 'bg-blue-700 text-white hover:bg-blue-800'
+                  ? 'bg-emerald-700 text-white hover:bg-emerald-800 dark:bg-emerald-600 dark:hover:bg-emerald-500'
+                  : 'bg-blue-700 text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500'
               }`}
             >
-              {plan.is_completed ? 'Take Post-Completion Interview' : 'Practice Interview'}
+              {plan.is_completed ? 'Take Mock Interview Round' : 'Practice Mock Round'}
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
           </div>
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-4">
-          <div className="h-2 flex-1 min-w-[200px] overflow-hidden rounded-full bg-slate-100">
+        <div className="mt-5 flex flex-wrap items-center gap-4 border-t border-slate-100 pt-4 dark:border-slate-800">
+          <div className="h-2 flex-1 min-w-[200px] overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
             <div
               className={`h-full rounded-full transition-all duration-200 ${
-                plan.is_completed ? 'bg-emerald-600' : 'bg-blue-700'
+                plan.is_completed ? 'bg-emerald-600 dark:bg-emerald-500' : 'bg-blue-700 dark:bg-blue-500'
               }`}
               style={{ width: `${plan.overall_progress}%` }}
             />
           </div>
-          <div className="font-mono text-xs text-slate-700 tabular-nums whitespace-nowrap shrink-0">
-            <span className="font-semibold text-slate-900">{plan.overall_progress}%</span>
-            <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+          <div className="font-mono text-xs text-slate-700 dark:text-slate-300 tabular-nums whitespace-nowrap shrink-0">
+            <span className="font-semibold text-slate-900 dark:text-slate-100">{plan.overall_progress}%</span>
+            <span className="mx-1.5 text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
             <span>
-              {completedTasks}/{totalTasks} modules completed
+              {completedTasks}/{totalTasks} questions ready
             </span>
           </div>
         </div>
       </section>
 
       {error && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+        <div className="rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800 dark:border-red-900/70 dark:bg-red-950/50 dark:text-red-200">
           {error}
         </div>
       )}
 
       {/* Split Workspace */}
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Curriculum Sidebar */}
-        <aside className="rounded-xl border border-slate-200 bg-white lg:col-span-4">
-          <div className="flex items-center justify-between gap-2 border-b border-slate-200 px-4 py-3.5">
-            <h2 className="text-sm font-semibold text-slate-900">Curriculum</h2>
-            <div className="flex items-center rounded-lg bg-slate-100 p-0.5 text-xs">
+        {/* Question List Sidebar */}
+        <aside className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-4">
+          <div className="flex items-center justify-between gap-2 border-b border-teal-100 bg-teal-50/70 px-4 py-3.5 dark:border-teal-900/60 dark:bg-teal-950/45">
+            <h2 className="text-sm font-semibold text-teal-900 dark:text-teal-200">Interview Questions</h2>
+            <div className="flex items-center rounded-lg bg-white/80 p-0.5 text-xs dark:bg-slate-900/80">
               {(['all', 'remaining', 'done'] as const).map((tab) => (
                 <button
                   key={tab}
@@ -248,8 +257,8 @@ export default function TopicWorkspaceView({
                   onClick={() => setTaskFilter(tab)}
                   className={`rounded-md px-2 py-1 font-medium capitalize transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     taskFilter === tab
-                      ? 'bg-white text-slate-900 shadow-xs'
-                      : 'text-slate-600 hover:text-slate-900'
+                      ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-800 dark:text-slate-100'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                   }`}
                 >
                   {tab}
@@ -258,7 +267,7 @@ export default function TopicWorkspaceView({
             </div>
           </div>
 
-          <div className="divide-y divide-slate-200">
+          <div className="divide-y divide-slate-200 dark:divide-slate-800">
             {plan.days.map((day) => {
               const filteredTasks = day.tasks.filter((t) => {
                 if (taskFilter === 'remaining') return t.status !== 'completed';
@@ -270,32 +279,39 @@ export default function TopicWorkspaceView({
               const dayDone = day.tasks.filter((t) => t.status === 'completed').length;
               return (
                 <div key={day.day_number}>
-                  <div className="bg-slate-50/80 px-4 py-2.5">
-                    <div className="flex items-center justify-between text-xs font-semibold text-slate-800">
+                  <div className="bg-slate-50/90 px-4 py-2.5 dark:bg-slate-800/60">
+                    <div className="flex items-center justify-between text-xs font-semibold text-teal-900 dark:text-teal-200">
                       <span>Day {day.day_number}</span>
-                      <span className="font-mono font-normal text-slate-500 tabular-nums">
+                      <span className="font-mono font-normal text-slate-500 dark:text-slate-400 tabular-nums">
                         {day.scheduled_date} · {dayDone}/{day.tasks.length}
                       </span>
                     </div>
-                    <div className="mt-0.5 text-xs text-slate-600 line-clamp-1">
+                    <div className="mt-0.5 text-xs text-slate-600 dark:text-slate-400 line-clamp-1">
                       {day.focus_theme}
                     </div>
                   </div>
-                  <ul className="divide-y divide-slate-100">
+                  <ul className="divide-y divide-slate-100 dark:divide-slate-800/70">
                     {filteredTasks.map((task) => {
+                      const qNum = taskNumberMap.get(task.id) ?? 1;
                       const isSelected = activeTask?.id === task.id;
                       const statusLabel =
                         task.status === 'completed'
-                          ? 'Done'
+                          ? 'Ready'
                           : task.status === 'in_progress'
-                            ? 'In progress'
+                            ? 'Practicing'
                             : 'Pending';
                       const statusColor =
                         task.status === 'completed'
-                          ? 'text-emerald-700'
+                          ? 'text-emerald-700 dark:text-emerald-400'
                           : task.status === 'in_progress'
-                            ? 'text-amber-700'
-                            : 'text-slate-400';
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-slate-400 dark:text-slate-500';
+                      const freqColor =
+                        task.frequency === 'Very High'
+                          ? 'text-rose-700 dark:text-rose-400'
+                          : task.frequency === 'High'
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-slate-500 dark:text-slate-400';
 
                       return (
                         <li key={task.id}>
@@ -303,30 +319,45 @@ export default function TopicWorkspaceView({
                             type="button"
                             onClick={() => setSelectedTaskId(task.id)}
                             className={`w-full px-4 py-3 text-left transition-colors cursor-pointer ${
-                              isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                              isSelected
+                                ? 'bg-blue-50/70 dark:bg-blue-950/50'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800/50'
                             }`}
                           >
-                            <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2">
+                              <span className="mt-0.5 shrink-0 font-mono text-xs font-semibold text-blue-700 dark:text-blue-400 tabular-nums">
+                                Q{qNum}
+                              </span>
                               <span
                                 className={`text-sm font-medium ${
-                                  isSelected ? 'text-blue-900' : 'text-slate-900'
+                                  isSelected
+                                    ? 'text-blue-900 dark:text-blue-200'
+                                    : 'text-slate-900 dark:text-slate-100'
                                 }`}
                               >
                                 {task.title}
                               </span>
                             </div>
-                            <div className="mt-1 flex items-center gap-2 text-xs tabular-nums">
+                            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 pl-6 text-xs tabular-nums">
                               <span className={`font-medium ${statusColor}`}>
                                 {statusLabel}
                               </span>
-                              <span className="text-slate-300" aria-hidden="true">·</span>
-                              <span className="font-mono text-slate-500">
+                              {task.frequency && (
+                                <>
+                                  <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                                  <span className={`font-medium ${freqColor}`}>
+                                    {task.frequency} freq
+                                  </span>
+                                </>
+                              )}
+                              <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                              <span className="font-mono text-slate-500 dark:text-slate-400">
                                 {task.estimated_hours}h
                               </span>
                               {task.lesson_markdown && (
                                 <>
-                                  <span className="text-slate-300" aria-hidden="true">·</span>
-                                  <span className="text-slate-500">Lesson ready</span>
+                                  <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                                  <span className="text-slate-500 dark:text-slate-400">Answer ready</span>
                                 </>
                               )}
                             </div>
@@ -341,47 +372,73 @@ export default function TopicWorkspaceView({
           </div>
         </aside>
 
-        {/* Active Task Content & Code Viewer */}
-        <section className="rounded-xl border border-slate-200 bg-white lg:col-span-8">
+        {/* Active Interview Question & Model Answer Viewer */}
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-8">
           {!activeTask ? (
-            <div className="p-8 text-center text-sm text-slate-500">
-              Select a module from the curriculum to view study materials.
+            <div className="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
+              Select an interview question from the list to view answer strategy and model code.
             </div>
           ) : (
-            <div className="divide-y divide-slate-200">
-              {/* Task Header */}
-              <div className="flex flex-wrap items-start justify-between gap-4 p-6">
-                <div className="space-y-1">
-                  <div className="text-xs text-slate-500 tabular-nums">
+            <div className="divide-y divide-slate-200 dark:divide-slate-800">
+              {/* Question Header */}
+              <div className="flex flex-wrap items-start justify-between gap-4 bg-blue-50/55 p-6 dark:bg-blue-950/40">
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-y-1 text-xs text-blue-800/80 dark:text-blue-300/80 tabular-nums">
+                    <span className="font-mono font-semibold text-blue-900 dark:text-blue-200">
+                      Q{taskNumberMap.get(activeTask.id) ?? 1}
+                    </span>
                     {activeDay && (
                       <>
+                        <span className="mx-1.5 text-blue-300 dark:text-blue-700" aria-hidden="true">·</span>
                         <span>Day {activeDay.day_number}</span>
-                        <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                        <span className="mx-1.5 text-blue-300 dark:text-blue-700" aria-hidden="true">·</span>
                         <span className="font-mono">{activeDay.scheduled_date}</span>
-                        <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
                       </>
                     )}
-                    <span className="font-mono">{activeTask.estimated_hours}h estimate</span>
+                    {activeTask.frequency && (
+                      <>
+                        <span className="mx-1.5 text-blue-300 dark:text-blue-700" aria-hidden="true">·</span>
+                        <span
+                          className={`font-semibold ${
+                            activeTask.frequency === 'Very High'
+                              ? 'text-rose-700 dark:text-rose-400'
+                              : activeTask.frequency === 'High'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-blue-900 dark:text-blue-200'
+                          }`}
+                        >
+                          {activeTask.frequency} frequency
+                        </span>
+                      </>
+                    )}
+                    {activeTask.company_tier && (
+                      <>
+                        <span className="mx-1.5 text-blue-300 dark:text-blue-700" aria-hidden="true">·</span>
+                        <span>{activeTask.company_tier}</span>
+                      </>
+                    )}
+                    <span className="mx-1.5 text-blue-300 dark:text-blue-700" aria-hidden="true">·</span>
+                    <span className="font-mono">{activeTask.estimated_hours}h prep</span>
                   </div>
-                  <h2 className="text-xl font-bold tracking-tight text-slate-900">
-                    {activeTask.title}
+                  <h2 className="text-xl font-bold leading-snug tracking-tight text-blue-950 dark:text-blue-100">
+                    {activeTask.interview_question || activeTask.title}
                   </h2>
                 </div>
 
                 {/* Interactive Status Segmented Control */}
                 <div
                   role="group"
-                  aria-label="Task progress status"
-                  className="inline-flex items-center rounded-lg bg-slate-100 p-1 text-xs"
+                  aria-label="Question readiness status"
+                  className="inline-flex items-center rounded-lg bg-slate-100 p-1 text-xs dark:bg-slate-800"
                 >
                   {STATUS_OPTIONS.map((opt) => {
                     const isActive = activeTask.status === opt.value;
                     const activeClasses =
                       opt.value === 'completed'
-                        ? 'bg-emerald-700 text-white'
+                        ? 'bg-emerald-700 text-white dark:bg-emerald-600'
                         : opt.value === 'in_progress'
-                          ? 'bg-amber-600 text-white'
-                          : 'bg-white text-slate-900 shadow-xs';
+                          ? 'bg-amber-600 text-white dark:bg-amber-500 dark:text-slate-950'
+                          : 'bg-white text-slate-900 shadow-xs dark:bg-slate-950 dark:text-slate-100';
                     return (
                       <button
                         key={opt.value}
@@ -391,7 +448,7 @@ export default function TopicWorkspaceView({
                         className={`rounded-md px-3 py-1.5 font-medium transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                           isActive
                             ? activeClasses
-                            : 'text-slate-600 hover:text-slate-900'
+                            : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
                         }`}
                       >
                         {opt.label}
@@ -401,42 +458,63 @@ export default function TopicWorkspaceView({
                 </div>
               </div>
 
-              {/* Overview & Practice Exercise */}
+              {/* Answer Strategy, Cross-Questions & Live Coding Prompt */}
               <div className="space-y-4 p-6">
-                <p className="text-sm leading-relaxed text-slate-700">
-                  {activeTask.description}
-                </p>
+                <div>
+                  <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    What Interviewers Look For &amp; Answer Strategy
+                  </div>
+                  <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
+                    {activeTask.description}
+                  </p>
+                </div>
 
                 {activeTask.key_concepts.length > 0 && (
-                  <div className="text-xs text-slate-600">
-                    <span className="font-semibold text-slate-800">Key concepts: </span>
-                    <span className="font-mono text-slate-600">
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      Keywords interviewers listen for:{' '}
+                    </span>
+                    <span className="font-mono text-slate-700 dark:text-slate-300">
                       {activeTask.key_concepts.join(' · ')}
                     </span>
                   </div>
                 )}
 
-                {activeTask.practice_exercise && (
-                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-4">
-                    <div className="text-xs font-semibold text-slate-800">
-                      Hands-On Practice Exercise
+                {activeTask.follow_up_questions &&
+                  activeTask.follow_up_questions.length > 0 && (
+                    <div className="rounded-lg border border-amber-200/80 bg-amber-50/50 p-4 dark:border-amber-900/60 dark:bg-amber-950/35">
+                      <div className="text-xs font-semibold text-amber-900 dark:text-amber-300">
+                        Common Follow-Up Cross-Questions
+                      </div>
+                      <ol className="mt-2 list-decimal space-y-1.5 pl-4 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
+                        {activeTask.follow_up_questions.map((fq, idx) => (
+                          <li key={idx}>{fq}</li>
+                        ))}
+                      </ol>
                     </div>
-                    <p className="mt-1 text-sm leading-relaxed text-slate-700">
+                  )}
+
+                {activeTask.practice_exercise && (
+                  <div className="rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-800/60">
+                    <div className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                      Live Coding / Whiteboard Prompt
+                    </div>
+                    <p className="mt-1 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                       {activeTask.practice_exercise}
                     </p>
                   </div>
                 )}
               </div>
 
-              {/* Structured Lesson & Syntax-Highlighted Code Blocks */}
+              {/* Interview-Ready Model Answer & Syntax-Highlighted Code */}
               <div className="p-6">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h3 className="text-base font-semibold text-slate-900">
-                      Structured Study Guide &amp; Code Examples
+                    <h3 className="text-base font-semibold text-indigo-900 dark:text-indigo-200">
+                      Interview-Ready Model Answer &amp; Code
                     </h3>
-                    <p className="text-xs text-slate-500">
-                      Generates architecture notes, annotated code blocks, and common pitfalls using{' '}
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      Generates a 30-second spoken pitch, key talking points, short code snippet, and cross-question answers using{' '}
                       <span className="font-mono">{selectedProvider}/{selectedModel}</span>.
                     </p>
                   </div>
@@ -449,24 +527,24 @@ export default function TopicWorkspaceView({
                     }
                     className={`inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-medium transition-colors disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer ${
                       activeTask.lesson_markdown
-                        ? 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900'
-                        : 'bg-blue-700 text-white hover:bg-blue-800'
+                        ? 'border border-slate-300 bg-white text-slate-700 hover:border-slate-400 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800'
+                        : 'bg-blue-700 text-white hover:bg-blue-800 dark:bg-blue-600 dark:hover:bg-blue-500'
                     }`}
                   >
                     {lessonLoading ? (
                       <>
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Generating Lesson...
+                        Generating Answer...
                       </>
                     ) : activeTask.lesson_markdown ? (
                       <>
                         <RefreshCw className="h-3.5 w-3.5" />
-                        Regenerate Lesson
+                        Regenerate Answer
                       </>
                     ) : (
                       <>
                         <Code2 className="h-3.5 w-3.5" />
-                        Generate Lesson &amp; Code
+                        Generate Model Answer &amp; Code
                       </>
                     )}
                   </button>
@@ -475,20 +553,20 @@ export default function TopicWorkspaceView({
                 <div className="mt-5">
                   {lessonLoading ? (
                     <div className="space-y-3 py-4">
-                      <div className="h-5 w-1/3 animate-pulse rounded bg-slate-200" />
-                      <div className="h-4 w-full animate-pulse rounded bg-slate-100" />
-                      <div className="h-4 w-5/6 animate-pulse rounded bg-slate-100" />
-                      <div className="mt-4 h-40 w-full animate-pulse rounded-lg bg-slate-900/10" />
+                      <div className="h-5 w-1/3 animate-pulse rounded bg-slate-200 dark:bg-slate-800" />
+                      <div className="h-4 w-full animate-pulse rounded bg-slate-100 dark:bg-slate-800/70" />
+                      <div className="h-4 w-5/6 animate-pulse rounded bg-slate-100 dark:bg-slate-800/70" />
+                      <div className="mt-4 h-40 w-full animate-pulse rounded-lg bg-slate-900/10 dark:bg-slate-800/80" />
                     </div>
                   ) : activeTask.lesson_markdown ? (
                     <MarkdownRenderer content={activeTask.lesson_markdown} />
                   ) : (
-                    <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center">
-                      <p className="text-sm font-medium text-slate-800">
-                        No lesson generated for this module yet
+                    <div className="rounded-lg border border-dashed border-slate-300 bg-slate-50/70 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-800/40">
+                      <p className="text-sm font-medium text-slate-800 dark:text-slate-200">
+                        No model answer generated for this question yet
                       </p>
-                      <p className="mt-1 text-xs text-slate-500">
-                        Generate a structured technical explanation complete with syntax-highlighted code blocks and a verification checklist.
+                      <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                        Generate a crisp 30-second spoken answer, short interview-ready code snippet, and direct follow-up cross-question answers.
                       </p>
                     </div>
                   )}
@@ -500,12 +578,12 @@ export default function TopicWorkspaceView({
                 <div className="flex items-center justify-between">
                   <label
                     htmlFor="task-notes"
-                    className="text-xs font-semibold text-slate-700"
+                    className="text-xs font-semibold text-slate-700 dark:text-slate-300"
                   >
                     Personal Study Notes
                   </label>
                   {noteSaved && (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
                       <Check className="h-3.5 w-3.5" />
                       Saved
                     </span>
@@ -517,14 +595,14 @@ export default function TopicWorkspaceView({
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   placeholder="Capture key takeaways, commands, or questions to revisit before your interview..."
-                  className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                  className="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:border-blue-400"
                 />
                 <div className="mt-3 flex justify-end">
                   <button
                     type="button"
                     disabled={savingNote}
                     onClick={handleSaveNotes}
-                    className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-600 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {savingNote ? 'Saving...' : 'Save Notes'}
                   </button>

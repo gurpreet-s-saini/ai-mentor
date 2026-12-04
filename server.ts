@@ -11,11 +11,15 @@ import {
 import { getAvailableModels, resolveLLMSelection } from './server/llm.ts';
 import {
   deletePlan,
+  deleteWorkspace,
   getCachedTrending,
   getDashboardStats,
   getPlan,
   getProfile,
+  isValidWorkspaceId,
   listPlans,
+  loadDatabase,
+  restoreWorkspaceSnapshot,
   saveCachedTrending,
   savePlan,
   saveProfile,
@@ -43,6 +47,18 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10);
 }
 
+function requireWorkspaceId(req: Request, res: Response): string | null {
+  const headerVal = req.header('x-workspace-id');
+  const queryVal =
+    typeof req.query.workspaceId === 'string' ? req.query.workspaceId : undefined;
+  const candidate = (headerVal || queryVal || '').trim();
+  if (!isValidWorkspaceId(candidate)) {
+    res.status(400).json({ error: 'Missing or invalid workspace ID.' });
+    return null;
+  }
+  return candidate;
+}
+
 function handleApiError(res: Response, err: unknown): void {
   const message = err instanceof Error ? err.message : 'An unexpected error occurred.';
   const status = message.includes('not configured')
@@ -57,7 +73,7 @@ function handleApiError(res: Response, err: unknown): void {
 
 async function startServer() {
   const app = express();
-  app.use(express.json({ limit: '1mb' }));
+  app.use(express.json({ limit: '5mb' }));
 
   app.get('/api/health', (_req: Request, res: Response) => {
     res.json({ status: 'ok' });
@@ -70,20 +86,52 @@ async function startServer() {
     });
   });
 
-  app.get('/api/dashboard', (_req: Request, res: Response) => {
-    const { active_plan_id } = listPlans();
+  app.get('/api/workspace/snapshot', (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    res.json({ workspace_id: workspaceId, snapshot: loadDatabase(workspaceId) });
+  });
+
+  app.post('/api/workspace/restore', (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    const body = req.body ?? {};
+    const incoming = body.snapshot && typeof body.snapshot === 'object' ? body.snapshot : body;
+    if (!incoming || typeof incoming !== 'object') {
+      res.status(400).json({ error: 'Invalid workspace backup payload.' });
+      return;
+    }
+    const restored = restoreWorkspaceSnapshot(workspaceId, incoming);
+    res.json({ workspace_id: workspaceId, snapshot: restored });
+  });
+
+  app.delete('/api/workspace', (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    deleteWorkspace(workspaceId);
+    res.json({ deleted: workspaceId });
+  });
+
+  app.get('/api/dashboard', (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    const { active_plan_id } = listPlans(workspaceId);
     res.json({
-      stats: getDashboardStats(),
+      stats: getDashboardStats(workspaceId),
       active_plan_id,
-      profile: getProfile(),
+      profile: getProfile(workspaceId),
     });
   });
 
-  app.get('/api/profile', (_req: Request, res: Response) => {
-    res.json({ profile: getProfile() });
+  app.get('/api/profile', (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    res.json({ profile: getProfile(workspaceId) });
   });
 
   app.post('/api/profile', async (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
     try {
       const body = req.body ?? {};
       const name = typeof body.name === 'string' ? body.name.trim() : '';
@@ -134,7 +182,7 @@ async function startServer() {
         bio_notes,
       });
 
-      saveProfile(profile);
+      saveProfile(workspaceId, profile);
       res.json({ profile });
     } catch (err) {
       handleApiError(res, err);
@@ -142,8 +190,10 @@ async function startServer() {
   });
 
   app.get('/api/trending', async (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
     try {
-      const profile = getProfile();
+      const profile = getProfile(workspaceId);
       const rawIndustry =
         typeof req.query.industry === 'string' && req.query.industry.trim()
           ? req.query.industry.trim().slice(0, 80)
@@ -153,7 +203,7 @@ async function startServer() {
       const model = typeof req.query.model === 'string' ? req.query.model : undefined;
 
       if (!refresh) {
-        const cached = getCachedTrending(rawIndustry);
+        const cached = getCachedTrending(workspaceId, rawIndustry);
         if (cached && cached.topics.length > 0) {
           res.json({
             industry: rawIndustry,
@@ -168,7 +218,7 @@ async function startServer() {
       const selection = resolveLLMSelection(provider, model);
       const topics = await runTrendingTopicsAgent(selection, rawIndustry, profile, 6);
       const updatedAt = new Date().toISOString();
-      saveCachedTrending(rawIndustry, {
+      saveCachedTrending(workspaceId, rawIndustry, {
         updated_at: updatedAt,
         provider: selection.provider,
         model: selection.model,
@@ -186,11 +236,15 @@ async function startServer() {
     }
   });
 
-  app.get('/api/plans', (_req: Request, res: Response) => {
-    res.json(listPlans());
+  app.get('/api/plans', (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    res.json(listPlans(workspaceId));
   });
 
   app.post('/api/plans', async (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
     try {
       const body = req.body ?? {};
       const topic = typeof body.topic === 'string' ? body.topic.trim() : '';
@@ -204,20 +258,25 @@ async function startServer() {
       const level: ExperienceLevel = VALID_LEVELS.includes(body.level)
         ? body.level
         : 'intermediate';
+      const experience_years =
+        typeof body.experience_years === 'string' && body.experience_years.trim()
+          ? body.experience_years.trim().slice(0, 60)
+          : undefined;
       const start_date = isValidIsoDate(body.start_date) ? body.start_date : todayIso();
       const selection = resolveLLMSelection(body.provider, body.model);
-      const profile = getProfile();
+      const profile = getProfile(workspaceId);
 
       const plan = await runStudyPlannerAgent(selection, {
         topic,
         total_days,
         hours_per_day,
         level,
+        experience_years,
         start_date,
         profile,
       });
 
-      const saved = savePlan(plan, true);
+      const saved = savePlan(workspaceId, plan, true);
       res.json({ plan: saved });
     } catch (err) {
       handleApiError(res, err);
@@ -225,7 +284,9 @@ async function startServer() {
   });
 
   app.get('/api/plans/:planId', (req: Request, res: Response) => {
-    const plan = getPlan(String(req.params.planId));
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    const plan = getPlan(workspaceId, String(req.params.planId));
     if (!plan) {
       res.status(404).json({ error: 'Study plan not found.' });
       return;
@@ -234,7 +295,9 @@ async function startServer() {
   });
 
   app.post('/api/plans/:planId/activate', (req: Request, res: Response) => {
-    const plan = setActivePlan(String(req.params.planId));
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    const plan = setActivePlan(workspaceId, String(req.params.planId));
     if (!plan) {
       res.status(404).json({ error: 'Study plan not found.' });
       return;
@@ -243,7 +306,9 @@ async function startServer() {
   });
 
   app.delete('/api/plans/:planId', (req: Request, res: Response) => {
-    const ok = deletePlan(String(req.params.planId));
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    const ok = deletePlan(workspaceId, String(req.params.planId));
     if (!ok) {
       res.status(404).json({ error: 'Study plan not found.' });
       return;
@@ -252,7 +317,9 @@ async function startServer() {
   });
 
   app.get('/api/plans/:planId/ics', (req: Request, res: Response) => {
-    const plan = getPlan(String(req.params.planId));
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    const plan = getPlan(workspaceId, String(req.params.planId));
     if (!plan) {
       res.status(404).json({ error: 'Study plan not found.' });
       return;
@@ -265,7 +332,9 @@ async function startServer() {
   });
 
   app.patch('/api/plans/:planId/tasks/:taskId', (req: Request, res: Response) => {
-    const plan = getPlan(String(req.params.planId));
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
+    const plan = getPlan(workspaceId, String(req.params.planId));
     if (!plan) {
       res.status(404).json({ error: 'Study plan not found.' });
       return;
@@ -290,13 +359,15 @@ async function startServer() {
       task.notes = body.notes.slice(0, 4000);
     }
 
-    const updated = savePlan(plan, false);
+    const updated = savePlan(workspaceId, plan, false);
     res.json({ task, plan: updated });
   });
 
   app.post('/api/plans/:planId/tasks/:taskId/lesson', async (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
     try {
-      const plan = getPlan(String(req.params.planId));
+      const plan = getPlan(workspaceId, String(req.params.planId));
       if (!plan) {
         res.status(404).json({ error: 'Study plan not found.' });
         return;
@@ -321,7 +392,7 @@ async function startServer() {
       );
       const lessonMarkdown = await runLessonGeneratorAgent(selection, plan, task);
       task.lesson_markdown = lessonMarkdown;
-      const updated = savePlan(plan, false);
+      const updated = savePlan(workspaceId, plan, false);
 
       res.json({
         lesson_markdown: lessonMarkdown,
@@ -334,8 +405,10 @@ async function startServer() {
   });
 
   app.post('/api/plans/:planId/interview/start', async (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
     try {
-      const plan = getPlan(String(req.params.planId));
+      const plan = getPlan(workspaceId, String(req.params.planId));
       if (!plan) {
         res.status(404).json({ error: 'Study plan not found.' });
         return;
@@ -359,8 +432,10 @@ async function startServer() {
   });
 
   app.post('/api/plans/:planId/interview/evaluate', async (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
     try {
-      const plan = getPlan(String(req.params.planId));
+      const plan = getPlan(workspaceId, String(req.params.planId));
       if (!plan) {
         res.status(404).json({ error: 'Study plan not found.' });
         return;
@@ -397,8 +472,10 @@ async function startServer() {
   });
 
   app.post('/api/plans/:planId/interview/finish', async (req: Request, res: Response) => {
+    const workspaceId = requireWorkspaceId(req, res);
+    if (!workspaceId) return;
     try {
-      const plan = getPlan(String(req.params.planId));
+      const plan = getPlan(workspaceId, String(req.params.planId));
       if (!plan) {
         res.status(404).json({ error: 'Study plan not found.' });
         return;
@@ -416,7 +493,7 @@ async function startServer() {
       );
       const report = await runCompileInterviewReportAgent(selection, plan, transcript);
       plan.interviews = [...(plan.interviews || []), report];
-      const updated = savePlan(plan, false);
+      const updated = savePlan(workspaceId, plan, false);
 
       res.json({ report, plan: updated });
     } catch (err) {

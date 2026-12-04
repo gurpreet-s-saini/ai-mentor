@@ -182,6 +182,12 @@ Each topic must include:
   }));
 }
 
+function defaultExperienceBand(level: ExperienceLevel): string {
+  if (level === 'beginner') return '0-2 years (Fresher / Junior / SDE-1)';
+  if (level === 'advanced') return '5+ years (Senior / Tech Lead / Architect)';
+  return '2-5 years (Mid-Level / SDE-2)';
+}
+
 export async function runStudyPlannerAgent(
   selection: LLMSelection,
   input: {
@@ -189,12 +195,14 @@ export async function runStudyPlannerAgent(
     total_days: number;
     hours_per_day: number;
     level: ExperienceLevel;
+    experience_years?: string;
     start_date: string;
     profile?: UserProfile | null;
   }
 ): Promise<StudyPlan> {
+  const experienceBand = input.experience_years?.trim() || defaultExperienceBand(input.level);
   const profileHint = input.profile
-    ? `Tailor pacing and analogies to a ${input.profile.experience_level} ${input.profile.current_role} in ${input.profile.industry} who already knows: ${input.profile.known_skills.join(', ') || 'general fundamentals'}.`
+    ? `Candidate background: ${input.profile.current_role} in ${input.profile.industry} who already knows ${input.profile.known_skills.join(', ') || 'core fundamentals'}.`
     : '';
 
   const generated = await generateStructuredJSON<{
@@ -204,6 +212,10 @@ export async function runStudyPlannerAgent(
       focus_theme: string;
       tasks: Array<{
         title: string;
+        interview_question: string;
+        frequency: 'Very High' | 'High' | 'Medium';
+        company_tier: string;
+        follow_up_questions: string[];
         description: string;
         estimated_hours: number;
         key_concepts: string[];
@@ -213,19 +225,29 @@ export async function runStudyPlannerAgent(
   }>({
     selection,
     systemInstruction:
-      'You are an expert technical curriculum designer. Design rigorous, practical, hands-on study schedules that fit accurately within the user timeframe.',
-    userPrompt: `Create a structured ${input.total_days}-day study schedule for:
+      'You are a Principal Technical Interviewer and Hiring Panelist specializing in Indian software engineering interviews (product companies like Amazon India, Microsoft India, Google India; Indian unicorns like Flipkart, Razorpay, Swiggy, Zomato, PhonePe, Paytm; and major IT enterprises like TCS, Infosys, Cognizant, Wipro, Accenture). Your sole focus is making candidates interview-ready fast using the 80/20 rule: prioritize the highest-frequency real interview questions, cross-questions, and machine-coding patterns asked in India—avoid academic or textbook deep dives.',
+    userPrompt: `Create an interview-readiness ${input.total_days}-day prep schedule built around the actual top questions asked in Indian technical interviews (focus on cracking interviews fast, NOT textbook deep dives):
+
 Topic: ${input.topic}
-Target Level: ${input.level}
+Experience Level: ${input.level} (${experienceBand})
+Target Pattern: India Tech Interviews (L1 Screening, L2 Scenario/Machine Coding, Hiring Manager Cross-Questions)
 Duration: ${input.total_days} days
-Study Hours per Day: ${input.hours_per_day}
+Prep Hours per Day: ${input.hours_per_day}
 ${profileHint}
 
 Requirements:
 1. Return exactly ${input.total_days} day objects numbered 1 through ${input.total_days}.
-2. Break each day into 2 to 4 actionable study modules whose estimated_hours sum closely to ${input.hours_per_day}.
-3. Progress logically from core architecture and setup to practical implementation, edge cases, testing, and production readiness.
-4. Provide 3-4 concrete key_concepts and 1 specific hands-on practice_exercise for every task.`,
+2. Frame each day's focus_theme around real Indian interview rounds (e.g., "Round 1 (L1): High-Frequency Screening & Tricky Fundamentals", "Round 2 (L2): Scenario-Based Debugging, Machine Coding & Cross-Questions").
+3. Break each day into 3 to 5 high-yield tasks where EVERY task is a top repeatedly asked interview question in India for "${experienceBand}", with estimated_hours summing closely to ${input.hours_per_day}. Skip niche textbook theory that interviewers rarely ask.
+4. For every task provide:
+   - title: Short question headline (6-12 words) identifying the exact interview question
+   - interview_question: The exact verbatim question as an Indian interviewer asks it in a live round
+   - frequency: "Very High", "High", or "Medium" based on how often it appears in Indian tech interviews
+   - company_tier: Typical Indian interview tier where this is asked (e.g., "All Indian IT & Product L1", "Product Startups & Unicorns L2", "MAANG & Senior India Rounds")
+   - follow_up_questions: 2-3 sharp follow-up / cross-questions Indian panelists immediately ask to test real-world exposure
+   - description: Concise interviewer intent + crisp answer strategy (what gets a Strong Hire vs rejection—keep it practical, not a textbook lecture)
+   - key_concepts: 3-4 exact buzzwords/mechanisms interviewers listen for
+   - practice_exercise: A quick, realistic Indian interview live-coding, output-prediction, or whiteboard prompt paired with this question`,
     responseSchema: {
       type: Type.OBJECT,
       properties: {
@@ -243,6 +265,13 @@ Requirements:
                   type: Type.OBJECT,
                   properties: {
                     title: { type: Type.STRING },
+                    interview_question: { type: Type.STRING },
+                    frequency: { type: Type.STRING },
+                    company_tier: { type: Type.STRING },
+                    follow_up_questions: {
+                      type: Type.ARRAY,
+                      items: { type: Type.STRING },
+                    },
                     description: { type: Type.STRING },
                     estimated_hours: { type: Type.NUMBER },
                     key_concepts: {
@@ -253,6 +282,10 @@ Requirements:
                   },
                   required: [
                     'title',
+                    'interview_question',
+                    'frequency',
+                    'company_tier',
+                    'follow_up_questions',
                     'description',
                     'estimated_hours',
                     'key_concepts',
@@ -269,20 +302,37 @@ Requirements:
     },
   });
 
+  const validFrequencies = ['Very High', 'High', 'Medium'] as const;
+
   const days: DaySchedule[] = (generated.days || [])
     .slice(0, input.total_days)
     .map((gDay, idx) => {
-      const tasks: StudyTask[] = (gDay.tasks || []).map((t) => ({
-        id: shortId(),
-        title: t.title,
-        description: t.description,
-        estimated_hours: Math.max(0.5, Math.round((Number(t.estimated_hours) || 1) * 10) / 10),
-        key_concepts: t.key_concepts || [],
-        practice_exercise: t.practice_exercise || '',
-        status: 'pending',
-        notes: '',
-        lesson_markdown: '',
-      }));
+      const tasks: StudyTask[] = (gDay.tasks || []).map((t) => {
+        const freq = validFrequencies.includes(
+          t.frequency as (typeof validFrequencies)[number]
+        )
+          ? (t.frequency as 'Very High' | 'High' | 'Medium')
+          : 'High';
+
+        return {
+          id: shortId(),
+          title: t.title,
+          interview_question: t.interview_question || t.title,
+          frequency: freq,
+          company_tier: t.company_tier || 'Indian Product & IT Rounds',
+          follow_up_questions: (t.follow_up_questions || []).slice(0, 4),
+          description: t.description,
+          estimated_hours: Math.max(
+            0.5,
+            Math.round((Number(t.estimated_hours) || 1) * 10) / 10
+          ),
+          key_concepts: t.key_concepts || [],
+          practice_exercise: t.practice_exercise || '',
+          status: 'pending',
+          notes: '',
+          lesson_markdown: '',
+        };
+      });
 
       return {
         day_number: idx + 1,
@@ -296,6 +346,8 @@ Requirements:
     id: shortId(),
     topic: input.topic,
     level: input.level,
+    experience_years: experienceBand,
+    interview_region: 'India',
     total_days: input.total_days,
     hours_per_day: input.hours_per_day,
     start_date: input.start_date,
@@ -315,34 +367,42 @@ export async function runLessonGeneratorAgent(
   plan: StudyPlan,
   task: StudyTask
 ): Promise<string> {
+  const questionText = task.interview_question || task.title;
+  const followUps = task.follow_up_questions?.length
+    ? task.follow_up_questions.map((q, idx) => `${idx + 1}. ${q}`).join('\n')
+    : 'Include the 2 most common interviewer cross-questions.';
+
   return generateText({
     selection,
     systemInstruction:
-      'You are a principal software engineer and technical instructor. Write thorough, cleanly structured Markdown study guides with crystal-clear explanations, real-world architecture notes, and complete, idiomatic syntax-highlighted fenced code blocks using accurate language tags (such as ```java, ```python, ```typescript, ```yaml, ```sql, ```bash). Do not wrap the entire response in a markdown code block.',
-    userPrompt: `Write a structured technical lesson for this study module:
+      'You are a Principal Engineer and seasoned Indian tech interview panelist. Write concise, high-yield, interview-ready answer sheets—NOT lengthy textbook deep dives. Focus on exact spoken talking points, crisp trade-offs, short interview-ready fenced code snippets (with accurate language tags like ```java, ```python, ```typescript, ```yaml, ```sql, ```bash), and direct answers to cross-questions. Do not wrap the entire response in a markdown code block.',
+    userPrompt: `Write a crisp, high-yield interview-ready model answer for this commonly asked Indian technical interview question (prioritize clarity and speed of recall over textbook verbosity):
 
 Topic: ${plan.topic}
-Difficulty Level: ${plan.level}
-Module Title: ${task.title}
-Module Description: ${task.description}
-Key Concepts: ${task.key_concepts.join(', ') || plan.topic}
-Practice Exercise: ${task.practice_exercise}
+Experience Band: ${plan.experience_years || defaultExperienceBand(plan.level)}
+Interview Question: ${questionText}
+What Interviewers Look For: ${task.description}
+Company Tier: ${task.company_tier || 'Indian Product & IT Rounds'}
+Keywords Interviewers Listen For: ${task.key_concepts.join(', ') || plan.topic}
+Common Follow-Up Cross-Questions:
+${followUps}
+Live Coding / Whiteboard Prompt: ${task.practice_exercise}
 
-Format using clean Markdown headings:
-## 1. Concept Overview
-Concise explanation of what this is, why it exists, and how it works under the hood.
+Format using these exact concise Markdown sections:
+## 1. 30-Second Spoken Answer
+A sharp, structured 3-4 sentence answer the candidate can say out loud immediately to sound confident and senior.
 
-## 2. Architecture & Mental Model
-Bullet points covering core lifecycle, abstractions, and trade-offs.
+## 2. Key Talking Points Interviewers Expect
+4-6 crisp bullet points covering only the high-yield mechanics, defaults, and production trade-offs expected at the ${plan.experience_years || defaultExperienceBand(plan.level)} level. No textbook filler.
 
-## 3. Annotated Code Walkthrough
-Provide 1 to 2 realistic, idiomatic fenced code examples with language tags and brief explanations of key lines. Include configuration snippets if applicable (e.g., application.yml, pom.xml, Dockerfile, or SQL).
+## 3. Interview-Ready Code / Config Snippet
+Provide 1 short, clean, idiomatic fenced code block (with language tag) that directly demonstrates the concept or solves the live-coding/whiteboard prompt in under 35 lines.
 
-## 4. Common Pitfalls & Production Best Practices
-Concrete mistakes engineers make and how to prevent them.
+## 4. Handling Follow-Up Cross-Questions & Rejection Traps
+Give direct 2-3 sentence answers to each listed follow-up cross-question, plus 2 common mistakes Indian candidates make that trigger follow-up traps.
 
-## 5. Hands-On Verification Checklist
-A short actionable markdown checklist matching the practice exercise.`,
+## 5. 60-Second Rapid Revision Sheet
+A tight 4-5 bullet checklist for quick revision right before joining the interview call.`,
   });
 }
 
@@ -355,9 +415,12 @@ export async function runInterviewQuestionsAgent(
     new Set(plan.days.flatMap((d) => d.tasks.flatMap((t) => t.key_concepts)))
   ).slice(0, 20);
 
-  const taskTitles = plan.days
-    .flatMap((d) => d.tasks.map((t) => t.title))
-    .slice(0, 12);
+  const experienceBand = plan.experience_years || defaultExperienceBand(plan.level);
+  const studiedQuestions = plan.days
+    .flatMap((d) =>
+      d.tasks.map((t) => t.interview_question || t.title)
+    )
+    .slice(0, 14);
 
   const result = await generateStructuredJSON<{
     questions: Array<{
@@ -368,14 +431,17 @@ export async function runInterviewQuestionsAgent(
   }>({
     selection,
     systemInstruction:
-      'You are a senior staff engineer conducting a post-study technical interview. Ask probing conceptual, architectural, and debugging scenario questions—never trivial yes/no trivia.',
-    userPrompt: `Generate ${numQuestions} technical interview questions to test mastery of this completed study plan:
+      'You are a Principal Engineer conducting a realistic Indian technical interview panel (L1 screening + L2 scenario/cross-question round across Indian product startups, unicorns, and IT enterprises). Ask sharp, practical, real-world interview questions—including tricky edge cases, debugging scenarios, and "what happens under the hood" cross-questions—never textbook definitions.',
+    userPrompt: `Generate ${numQuestions} realistic Indian technical interview questions calibrated to test interview readiness for this prep plan:
 Topic: ${plan.topic}
-Level: ${plan.level}
-Modules Studied: ${taskTitles.join('; ')}
+Experience Band: ${experienceBand} (${plan.level})
+Top Questions Covered in Prep Plan: ${studiedQuestions.join(' | ')}
 Key Concepts Covered: ${concepts.join(', ') || plan.topic}
 
-Progress smoothly from foundational understanding to applied production scenarios.
+Mirror actual Indian L1 -> L2 interview flow:
+- Start with a sharp L1 conceptual or tricky behavior question commonly used as a filter in Indian rounds.
+- Progress into practical L2 scenario, production debugging, and trade-off cross-questions matching ${experienceBand}.
+- Avoid academic trivia; ask questions panelists actually ask in 45-minute technical rounds in India.
 Each difficulty must be one of: "foundational", "intermediate", "advanced".`,
     responseSchema: {
       type: Type.OBJECT,
@@ -418,17 +484,17 @@ export async function runEvaluateAnswerAgent(
   }>({
     selection,
     systemInstruction:
-      'You are a fair, rigorous technical interviewer. Score answers objectively from 0 to 10 based on technical accuracy, depth, trade-off awareness, and clarity.',
-    userPrompt: `Evaluate the candidate's interview answer:
+      'You are a fair, rigorous Indian tech interview panelist. Score candidate answers from 0 to 10 against real L1/L2 hiring bars based on crispness, technical accuracy, expected keywords, and trade-off clarity.',
+    userPrompt: `Evaluate the candidate's mock interview answer:
 Topic: ${topic}
 Concept Tested: ${questionItem.concept} (${questionItem.difficulty})
 Question: ${questionItem.question}
 Candidate Answer: ${userAnswer}
 
 Return:
-- score: integer 0 to 10
-- feedback: 2-3 sentences of specific, constructive feedback pointing out what was accurate and what was missed
-- ideal_answer_summary: concise summary of the key points an exemplary answer covers`,
+- score: integer 0 to 10 (7+ means clears standard Indian L1/L2 round)
+- feedback: 2-3 crisp sentences stating what sounded interview-ready, what keywords/edge cases were missed, and what a panelist would cross-question next
+- ideal_answer_summary: concise bullet-like summary of the exact key points that earn a 9-10/10 in an Indian technical round`,
     responseSchema: {
       type: Type.OBJECT,
       properties: {
@@ -477,18 +543,18 @@ export async function runCompileInterviewReportAgent(
   }>({
     selection,
     systemInstruction:
-      'You are a technical mentor compiling a final post-study interview assessment. Be honest, encouraging, and concrete.',
-    userPrompt: `Compile a final assessment for this mock interview:
-Topic: ${plan.topic} (${plan.level})
+      'You are an Indian tech hiring panel lead compiling a final interview-readiness verdict. Be direct, practical, and focused on cracking real technical rounds.',
+    userPrompt: `Compile a final India interview-readiness assessment for this mock round:
+Topic: ${plan.topic} (${plan.experience_years || defaultExperienceBand(plan.level)})
 Average Score: ${avgScore}/10
 Question Results:
 ${transcriptSummary}
 
 Return:
-- readiness_level: Short label (e.g., "Production Ready", "Strong Foundation", "Needs Focused Review", "Foundational Stage")
-- strengths: 2-3 specific strengths demonstrated
-- gaps: 2-3 specific conceptual or practical gaps observed
-- recommendations: 3 concrete next steps to master weak areas`,
+- readiness_level: Short hiring-bar verdict (e.g., "Strong Hire — Interview Ready", "Hire — Ready for L1/L2", "Borderline — Revise Cross-Questions", "Needs Targeted Prep")
+- strengths: 2-3 specific strengths that will stand out in Indian tech rounds
+- gaps: 2-3 specific gaps or missed talking points likely to trigger rejection
+- recommendations: 3 fast, high-yield actions to become interview-ready before the next round`,
     responseSchema: {
       type: Type.OBJECT,
       properties: {

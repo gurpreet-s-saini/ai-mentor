@@ -12,9 +12,15 @@ export interface LLMModelOption {
   available: boolean;
 }
 
+export type QuestionFrequency = 'Very High' | 'High' | 'Medium';
+
 export interface StudyTask {
   id: string;
   title: string;
+  interview_question?: string;
+  frequency?: QuestionFrequency;
+  company_tier?: string;
+  follow_up_questions?: string[];
   description: string;
   estimated_hours: number;
   key_concepts: string[];
@@ -63,6 +69,8 @@ export interface StudyPlan {
   id: string;
   topic: string;
   level: ExperienceLevel;
+  experience_years?: string;
+  interview_region?: string;
   total_days: number;
   hours_per_day: number;
   start_date: string;
@@ -145,6 +153,30 @@ export interface DashboardPayload {
   stats: DashboardStats;
   active_plan_id: string | null;
   profile: UserProfile | null;
+}
+
+export interface TrendingCacheEntry {
+  updated_at: string;
+  provider: string;
+  model: string;
+  topics: TrendingTopic[];
+}
+
+export interface WorkspaceSnapshot {
+  active_plan_id: string | null;
+  profile: UserProfile | null;
+  plans: Record<string, StudyPlan>;
+  trending_cache: Record<string, TrendingCacheEntry>;
+}
+
+export interface LocalWorkspaceMeta {
+  id: string;
+  label: string;
+  role?: string;
+  industry?: string;
+  planCount?: number;
+  createdAt: string;
+  lastUsedAt: string;
 }
 
 export const SUPPORTED_INDUSTRIES = [

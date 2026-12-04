@@ -11,15 +11,23 @@ import type {
   TaskStatus,
   TrendingTopic,
   UserProfile,
+  WorkspaceSnapshot,
 } from '../types/mentor';
+import { getActiveWorkspaceId } from './workspace';
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function request<T>(
+  path: string,
+  options?: RequestInit & { workspaceId?: string }
+): Promise<T> {
+  const { workspaceId, headers: customHeaders, ...fetchOptions } = options || {};
+  const activeId = workspaceId || getActiveWorkspaceId();
   const res = await fetch(`/api${path}`, {
     headers: {
       'Content-Type': 'application/json',
-      ...(options?.headers || {}),
+      'X-Workspace-Id': activeId,
+      ...(customHeaders || {}),
     },
-    ...options,
+    ...fetchOptions,
   });
 
   const data = await res.json().catch(() => ({}));
@@ -36,6 +44,36 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
 export const api = {
   getProviders: () =>
     request<{ models: LLMModelOption[]; industries: string[] }>('/providers'),
+
+  getWorkspaceSnapshot: (workspaceId?: string) =>
+    request<{ workspace_id: string; snapshot: WorkspaceSnapshot }>(
+      '/workspace/snapshot',
+      { workspaceId }
+    ),
+
+  restoreWorkspaceSnapshot: (
+    snapshot: Partial<WorkspaceSnapshot>,
+    workspaceId?: string
+  ) =>
+    request<{ workspace_id: string; snapshot: WorkspaceSnapshot }>(
+      '/workspace/restore',
+      {
+        method: 'POST',
+        body: JSON.stringify({ snapshot }),
+        workspaceId,
+      }
+    ),
+
+  deleteWorkspace: (workspaceId: string) =>
+    request<{ deleted: string }>('/workspace', {
+      method: 'DELETE',
+      workspaceId,
+    }),
+
+  getIcsUrl: (planId: string) =>
+    `/api/plans/${encodeURIComponent(planId)}/ics?workspaceId=${encodeURIComponent(
+      getActiveWorkspaceId()
+    )}`,
 
   getDashboard: () => request<DashboardPayload>('/dashboard'),
 
@@ -88,6 +126,7 @@ export const api = {
     days: number;
     hours_per_day: number;
     level: ExperienceLevel;
+    experience_years?: string;
     start_date: string;
     provider: LLMProviderId;
     model: string;

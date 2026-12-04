@@ -112,7 +112,7 @@ export default function MarkdownRenderer({ content }: { content: string }) {
             if (!isBlock) {
               return (
                 <code
-                  className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-900"
+                  className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[0.85em] text-slate-900 dark:bg-slate-800 dark:text-slate-100"
                   {...props}
                 >
                   {children}
@@ -123,14 +123,14 @@ export default function MarkdownRenderer({ content }: { content: string }) {
           },
           a({ href, children }) {
             if (!isSafeHref(href)) {
-              return <span className="text-slate-700 underline">{children}</span>;
+              return <span className="text-slate-700 underline dark:text-slate-300">{children}</span>;
             }
             return (
               <a
                 href={href}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900"
+                className="text-blue-700 underline decoration-blue-300 underline-offset-2 hover:text-blue-900 dark:text-blue-400 dark:decoration-blue-700 dark:hover:text-blue-300"
               >
                 {children}
               </a>

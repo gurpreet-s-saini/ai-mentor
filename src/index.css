@@ -1,16 +1,30 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
-  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+  --font-display: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Roboto", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Roboto Mono", ui-monospace, SFMono-Regular, monospace;
 }
 
 @layer base {
+  :root {
+    color-scheme: light;
+  }
+
+  .dark {
+    color-scheme: dark;
+  }
+
   body {
     font-family: var(--font-sans);
     background-color: #f8fafc;
     color: #0f172a;
+  }
+
+  .dark body {
+    background-color: #020617;
+    color: #f1f5f9;
   }
 
   h1, h2, h3, .font-display {
@@ -29,26 +43,39 @@
   color: #1e293b;
 }
 
+.dark .mentor-prose {
+  color: #e2e8f0;
+}
+
 .mentor-prose h1 {
   font-family: var(--font-display);
   font-size: 1.5rem;
   font-weight: 700;
-  color: #0f172a;
+  color: #1e3a8a;
   margin-top: 1.75rem;
   margin-bottom: 0.75rem;
   letter-spacing: -0.015em;
+}
+
+.dark .mentor-prose h1 {
+  color: #bfdbfe;
 }
 
 .mentor-prose h2 {
   font-family: var(--font-display);
   font-size: 1.2rem;
   font-weight: 600;
-  color: #0f172a;
+  color: #1d4ed8;
   margin-top: 1.75rem;
   margin-bottom: 0.65rem;
   padding-bottom: 0.4rem;
-  border-bottom: 1px solid #e2e8f0;
+  border-bottom: 1px solid #bfdbfe;
   letter-spacing: -0.01em;
+}
+
+.dark .mentor-prose h2 {
+  color: #93c5fd;
+  border-bottom-color: #1e3a8a;
 }
 
 .mentor-prose h2:first-child {
@@ -59,9 +86,13 @@
   font-family: var(--font-display);
   font-size: 1.025rem;
   font-weight: 600;
-  color: #0f172a;
+  color: #0f766e;
   margin-top: 1.35rem;
   margin-bottom: 0.5rem;
+}
+
+.dark .mentor-prose h3 {
+  color: #5eead4;
 }
 
 .mentor-prose p {
@@ -91,9 +122,17 @@
   accent-color: #1d4ed8;
 }
 
+.dark .mentor-prose li > input[type="checkbox"] {
+  accent-color: #60a5fa;
+}
+
 .mentor-prose strong {
   font-weight: 600;
   color: #0f172a;
+}
+
+.dark .mentor-prose strong {
+  color: #f8fafc;
 }
 
 .mentor-prose blockquote {
@@ -103,6 +142,12 @@
   border-radius: 0.5rem;
   background-color: #f8fafc;
   color: #334155;
+}
+
+.dark .mentor-prose blockquote {
+  border-color: #334155;
+  background-color: #0f172a;
+  color: #cbd5e1;
 }
 
 .mentor-prose table {
@@ -121,10 +166,21 @@
   color: #0f172a;
 }
 
+.dark .mentor-prose th {
+  background-color: #0f172a;
+  border-bottom-color: #334155;
+  color: #f1f5f9;
+}
+
 .mentor-prose td {
   padding: 0.5rem 0.75rem;
   border-bottom: 1px solid #e2e8f0;
   color: #334155;
+}
+
+.dark .mentor-prose td {
+  border-bottom-color: #1e293b;
+  color: #cbd5e1;
 }
 
 @media (prefers-reduced-motion: reduce) {

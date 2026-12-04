@@ -132,13 +132,19 @@ export default function InterviewerView({
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-            Interviewer Agent — {plan.topic}
+          <h1 className="text-2xl font-bold tracking-tight text-amber-950">
+            Mock Technical Panel — {plan.topic}
           </h1>
           <p className="mt-1 text-sm text-slate-600 tabular-nums">
-            <span>Plan progress: {plan.overall_progress}%</span>
+            <span>Prep progress: {plan.overall_progress}%</span>
             <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
-            <span className="capitalize">{plan.level}</span>
+            <span>{plan.experience_years || plan.level}</span>
+            {plan.interview_region && (
+              <>
+                <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
+                <span>{plan.interview_region} Pattern</span>
+              </>
+            )}
             <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
             <span className="font-mono">{selectedProvider}/{selectedModel}</span>
           </p>
@@ -147,9 +153,9 @@ export default function InterviewerView({
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Main Interview Console */}
-        <section className="rounded-xl border border-slate-200 bg-white lg:col-span-8">
-          <div className="border-b border-slate-200 px-6 py-4">
-            <h2 className="text-base font-semibold text-slate-900">
+        <section className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-8">
+          <div className="border-b border-amber-100 bg-amber-50/70 px-6 py-4">
+            <h2 className="text-base font-semibold text-amber-900">
               {questions.length > 0
                 ? `Live Technical Interview · Question ${currentIndex + 1} of ${questions.length}`
                 : activeReport
@@ -179,9 +185,9 @@ export default function InterviewerView({
                 )}
 
                 <p className="text-sm leading-relaxed text-slate-600">
-                  The Interviewer Agent pulls key concepts directly from your{' '}
+                  Simulates an Indian L1/L2 technical round for{' '}
                   <strong className="font-semibold text-slate-900">{plan.topic}</strong>{' '}
-                  curriculum, asks scenario-based engineering questions, grades every response out of 10, and produces a detailed readiness report.
+                  calibrated to your experience band—probing high-frequency concepts, edge-case traps, and practical cross-questions with a hiring-bar score out of 10.
                 </p>
 
                 <div className="flex flex-wrap items-end gap-4 pt-1">
@@ -196,7 +202,7 @@ export default function InterviewerView({
                       id="interview-count"
                       value={numQuestions}
                       onChange={(e) => setNumQuestions(Number(e.target.value))}
-                      className="mt-1.5 w-36 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none"
+                      className="mt-1.5 h-10 w-36 rounded-lg border border-slate-300 bg-white px-3 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none"
                     >
                       <option value={3}>3 questions</option>
                       <option value={4}>4 questions</option>
@@ -209,7 +215,7 @@ export default function InterviewerView({
                     type="button"
                     disabled={loading}
                     onClick={startInterview}
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                    className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     {loading && <Loader2 className="h-4 w-4 animate-spin" />}
                     {loading ? loadingLabel : 'Start Mock Interview'}
@@ -277,7 +283,7 @@ export default function InterviewerView({
                       required
                       value={answer}
                       onChange={(e) => setAnswer(e.target.value)}
-                      placeholder="Explain your reasoning clearly, mentioning architecture, trade-offs, edge cases, or concrete examples..."
+                      placeholder="Answer as you would in a live Indian L1/L2 round—lead with the direct answer, key terms, and production trade-offs..."
                       className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
                     />
                   </div>
@@ -415,12 +421,12 @@ export default function InterviewerView({
         </section>
 
         {/* Interview History Sidebar */}
-        <aside className="rounded-xl border border-slate-200 bg-white lg:col-span-4">
-          <div className="border-b border-slate-200 px-5 py-4">
-            <h2 className="text-sm font-semibold text-slate-900">
+        <aside className="overflow-hidden rounded-xl border border-slate-200 bg-white lg:col-span-4">
+          <div className="border-b border-indigo-100 bg-indigo-50/70 px-5 py-4">
+            <h2 className="text-sm font-semibold text-indigo-900">
               Interview History ({pastInterviews.length})
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-indigo-800/75">
               Select a past report to review full transcript and feedback.
             </p>
           </div>
