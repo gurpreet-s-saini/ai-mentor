@@ -1,0 +1,6 @@
+{
+  "name": "AI Mentor",
+  "description": "Multi-LLM study planner, profile creation agent, structured code lesson workspace, progress calendar tracker, and post-completion technical interviewer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

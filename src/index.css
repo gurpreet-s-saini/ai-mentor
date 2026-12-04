@@ -1,0 +1,135 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-sans);
+    background-color: #f8fafc;
+    color: #0f172a;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+    text-wrap: balance;
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.mentor-prose {
+  font-size: 0.9375rem;
+  line-height: 1.7;
+  color: #1e293b;
+}
+
+.mentor-prose h1 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: #0f172a;
+  margin-top: 1.75rem;
+  margin-bottom: 0.75rem;
+  letter-spacing: -0.015em;
+}
+
+.mentor-prose h2 {
+  font-family: var(--font-display);
+  font-size: 1.2rem;
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 1.75rem;
+  margin-bottom: 0.65rem;
+  padding-bottom: 0.4rem;
+  border-bottom: 1px solid #e2e8f0;
+  letter-spacing: -0.01em;
+}
+
+.mentor-prose h2:first-child {
+  margin-top: 0;
+}
+
+.mentor-prose h3 {
+  font-family: var(--font-display);
+  font-size: 1.025rem;
+  font-weight: 600;
+  color: #0f172a;
+  margin-top: 1.35rem;
+  margin-bottom: 0.5rem;
+}
+
+.mentor-prose p {
+  margin-bottom: 0.9rem;
+}
+
+.mentor-prose ul,
+.mentor-prose ol {
+  margin-bottom: 1rem;
+  padding-left: 1.35rem;
+}
+
+.mentor-prose ul {
+  list-style-type: disc;
+}
+
+.mentor-prose ol {
+  list-style-type: decimal;
+}
+
+.mentor-prose li {
+  margin-bottom: 0.4rem;
+}
+
+.mentor-prose li > input[type="checkbox"] {
+  margin-right: 0.5rem;
+  accent-color: #1d4ed8;
+}
+
+.mentor-prose strong {
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.mentor-prose blockquote {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #e2e8f0;
+  border-radius: 0.5rem;
+  background-color: #f8fafc;
+  color: #334155;
+}
+
+.mentor-prose table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 1.25rem 0;
+  font-size: 0.875rem;
+}
+
+.mentor-prose th {
+  text-align: left;
+  padding: 0.5rem 0.75rem;
+  background-color: #f8fafc;
+  border-bottom: 1px solid #cbd5e1;
+  font-weight: 600;
+  color: #0f172a;
+}
+
+.mentor-prose td {
+  padding: 0.5rem 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  color: #334155;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

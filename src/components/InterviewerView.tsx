@@ -1,0 +1,474 @@
+import { useState, type FormEvent } from 'react';
+import { ArrowRight, Loader2 } from 'lucide-react';
+import { api } from '../lib/api';
+import type {
+  InterviewQA,
+  InterviewQuestionItem,
+  InterviewReport,
+  LLMProviderId,
+  StudyPlan,
+} from '../types/mentor';
+
+interface InterviewerViewProps {
+  plan: StudyPlan | null;
+  selectedProvider: LLMProviderId;
+  selectedModel: string;
+  onPlanUpdated: (plan: StudyPlan) => void;
+  onGoToPlanner: () => void;
+}
+
+export default function InterviewerView({
+  plan,
+  selectedProvider,
+  selectedModel,
+  onPlanUpdated,
+  onGoToPlanner,
+}: InterviewerViewProps) {
+  const [numQuestions, setNumQuestions] = useState(4);
+  const [questions, setQuestions] = useState<InterviewQuestionItem[]>([]);
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [answer, setAnswer] = useState('');
+  const [transcript, setTranscript] = useState<InterviewQA[]>([]);
+  const [lastEvaluation, setLastEvaluation] = useState<InterviewQA | null>(null);
+  const [activeReport, setActiveReport] = useState<InterviewReport | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [loadingLabel, setLoadingLabel] = useState('');
+  const [error, setError] = useState('');
+
+  if (!plan) {
+    return (
+      <div className="rounded-xl border border-slate-200 bg-white px-6 py-16 text-center">
+        <h2 className="text-lg font-semibold text-slate-900">
+          Select a study plan to start interviewing
+        </h2>
+        <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-600">
+          Once you create and study a plan, the Interviewer Agent tests your mastery with conceptual and scenario-based technical questions.
+        </p>
+        <button
+          type="button"
+          onClick={onGoToPlanner}
+          className="mt-5 inline-flex items-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-blue-800 whitespace-nowrap shrink-0 cursor-pointer"
+        >
+          Create Study Plan
+          <ArrowRight className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
+
+  const startInterview = async () => {
+    setLoading(true);
+    setLoadingLabel('Generating tailored interview questions...');
+    setError('');
+    setActiveReport(null);
+    setTranscript([]);
+    setLastEvaluation(null);
+    setCurrentIndex(0);
+    setAnswer('');
+
+    try {
+      const res = await api.startInterview(plan.id, {
+        num_questions: numQuestions,
+        provider: selectedProvider,
+        model: selectedModel,
+      });
+      setQuestions(res.questions || []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to start interview.');
+    } finally {
+      setLoading(false);
+      setLoadingLabel('');
+    }
+  };
+
+  const handleSubmitAnswer = async (e: FormEvent) => {
+    e.preventDefault();
+    const currentQ = questions[currentIndex];
+    if (!currentQ || !answer.trim()) return;
+
+    setLoading(true);
+    setLoadingLabel('Evaluating your response...');
+    setError('');
+
+    try {
+      const evalRes = await api.evaluateAnswer(plan.id, {
+        question: currentQ.question,
+        concept: currentQ.concept,
+        difficulty: currentQ.difficulty,
+        user_answer: answer.trim(),
+        provider: selectedProvider,
+        model: selectedModel,
+      });
+
+      const updatedTranscript = [...transcript, evalRes.qa];
+      setTranscript(updatedTranscript);
+      setLastEvaluation(evalRes.qa);
+      setAnswer('');
+
+      if (currentIndex + 1 >= questions.length) {
+        setLoadingLabel('Compiling final readiness assessment...');
+        const finalRes = await api.finishInterview(plan.id, {
+          transcript: updatedTranscript,
+          provider: selectedProvider,
+          model: selectedModel,
+        });
+        setActiveReport(finalRes.report);
+        setQuestions([]);
+        onPlanUpdated(finalRes.plan);
+      } else {
+        setCurrentIndex(currentIndex + 1);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to evaluate answer.');
+    } finally {
+      setLoading(false);
+      setLoadingLabel('');
+    }
+  };
+
+  const pastInterviews = [...(plan.interviews || [])].reverse();
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+            Interviewer Agent — {plan.topic}
+          </h1>
+          <p className="mt-1 text-sm text-slate-600 tabular-nums">
+            <span>Plan progress: {plan.overall_progress}%</span>
+            <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
+            <span className="capitalize">{plan.level}</span>
+            <span className="mx-2 text-slate-300" aria-hidden="true">·</span>
+            <span className="font-mono">{selectedProvider}/{selectedModel}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+        {/* Main Interview Console */}
+        <section className="rounded-xl border border-slate-200 bg-white lg:col-span-8">
+          <div className="border-b border-slate-200 px-6 py-4">
+            <h2 className="text-base font-semibold text-slate-900">
+              {questions.length > 0
+                ? `Live Technical Interview · Question ${currentIndex + 1} of ${questions.length}`
+                : activeReport
+                  ? 'Interview Assessment Report'
+                  : 'Prepare Mock Interview'}
+            </h2>
+          </div>
+
+          <div className="p-6">
+            {error && (
+              <div className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">
+                {error}
+              </div>
+            )}
+
+            {/* Idle / Setup State */}
+            {questions.length === 0 && !activeReport && (
+              <div className="space-y-5">
+                {!plan.is_completed && (
+                  <div className="rounded-lg border border-amber-200 bg-amber-50/70 px-4 py-3 text-sm text-amber-900">
+                    This study plan is currently{' '}
+                    <span className="font-mono font-semibold tabular-nums">
+                      {plan.overall_progress}%
+                    </span>{' '}
+                    complete. You can still run a practice interview now or finish all modules first.
+                  </div>
+                )}
+
+                <p className="text-sm leading-relaxed text-slate-600">
+                  The Interviewer Agent pulls key concepts directly from your{' '}
+                  <strong className="font-semibold text-slate-900">{plan.topic}</strong>{' '}
+                  curriculum, asks scenario-based engineering questions, grades every response out of 10, and produces a detailed readiness report.
+                </p>
+
+                <div className="flex flex-wrap items-end gap-4 pt-1">
+                  <div>
+                    <label
+                      htmlFor="interview-count"
+                      className="block text-xs font-medium text-slate-700"
+                    >
+                      Number of Questions
+                    </label>
+                    <select
+                      id="interview-count"
+                      value={numQuestions}
+                      onChange={(e) => setNumQuestions(Number(e.target.value))}
+                      className="mt-1.5 w-36 rounded-lg border border-slate-300 bg-white px-3 py-2 font-mono text-sm text-slate-900 tabular-nums focus:border-blue-600 focus:outline-none"
+                    >
+                      <option value={3}>3 questions</option>
+                      <option value={4}>4 questions</option>
+                      <option value={5}>5 questions</option>
+                      <option value={6}>6 questions</option>
+                    </select>
+                  </div>
+
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={startInterview}
+                    className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                    {loading ? loadingLabel : 'Start Mock Interview'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Active Interview Question State */}
+            {questions.length > 0 && (
+              <div className="space-y-5">
+                <div className="flex items-center justify-between text-xs text-slate-500">
+                  <span>
+                    Concept:{' '}
+                    <strong className="font-medium text-slate-800">
+                      {questions[currentIndex].concept}
+                    </strong>
+                  </span>
+                  <span className="capitalize">
+                    {questions[currentIndex].difficulty} difficulty
+                  </span>
+                </div>
+
+                <div className="rounded-lg border border-slate-200 bg-slate-50 p-5">
+                  <p className="text-base font-medium leading-relaxed text-slate-900">
+                    {questions[currentIndex].question}
+                  </p>
+                </div>
+
+                {lastEvaluation && (
+                  <div className="rounded-lg border border-slate-200 bg-white p-4 text-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="text-xs font-semibold text-slate-700">
+                        Previous Response Feedback
+                      </span>
+                      <span
+                        className={`font-mono text-xs font-semibold tabular-nums ${
+                          lastEvaluation.score >= 7
+                            ? 'text-emerald-700'
+                            : 'text-amber-700'
+                        }`}
+                      >
+                        Score: {lastEvaluation.score}/10
+                      </span>
+                    </div>
+                    <p className="mt-1.5 text-slate-600">{lastEvaluation.feedback}</p>
+                    <p className="mt-1.5 text-xs text-slate-500">
+                      <strong className="font-medium text-slate-700">Ideal points:</strong>{' '}
+                      {lastEvaluation.ideal_answer_summary}
+                    </p>
+                  </div>
+                )}
+
+                <form onSubmit={handleSubmitAnswer} className="space-y-4">
+                  <div>
+                    <label
+                      htmlFor="candidate-answer"
+                      className="block text-xs font-medium text-slate-700"
+                    >
+                      Your Answer
+                    </label>
+                    <textarea
+                      id="candidate-answer"
+                      rows={5}
+                      required
+                      value={answer}
+                      onChange={(e) => setAnswer(e.target.value)}
+                      placeholder="Explain your reasoning clearly, mentioning architecture, trade-offs, edge cases, or concrete examples..."
+                      className="mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-600 focus:outline-none"
+                    />
+                  </div>
+
+                  <div className="flex items-center justify-between gap-3">
+                    <span className="text-xs text-slate-500 tabular-nums">
+                      {transcript.length} of {questions.length} answered
+                    </span>
+                    <button
+                      type="submit"
+                      disabled={loading || !answer.trim()}
+                      className="inline-flex items-center gap-2 rounded-lg bg-blue-700 px-5 py-2.5 text-sm font-medium text-white transition-colors hover:bg-blue-800 disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      {loading && <Loader2 className="h-4 w-4 animate-spin" />}
+                      {loading
+                        ? loadingLabel
+                        : currentIndex + 1 === questions.length
+                          ? 'Submit Final Answer'
+                          : 'Submit & Next Question'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            )}
+
+            {/* Final Report View */}
+            {activeReport && (
+              <div className="space-y-6">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-5">
+                  <div>
+                    <div className="text-xs text-slate-500 tabular-nums">
+                      <span>{new Date(activeReport.conducted_at).toLocaleString()}</span>
+                      <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                      <span className="font-mono">
+                        {activeReport.provider}/{activeReport.model}
+                      </span>
+                    </div>
+                    <div className="mt-1 text-xl font-bold text-slate-900">
+                      {activeReport.readiness_level}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-xs text-slate-500">Overall Score</div>
+                    <div
+                      className={`font-mono text-3xl font-bold tabular-nums ${
+                        activeReport.overall_score >= 7
+                          ? 'text-emerald-700'
+                          : 'text-amber-700'
+                      }`}
+                    >
+                      {activeReport.overall_score}
+                      <span className="text-base font-normal text-slate-400">/10</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+                  <div>
+                    <h3 className="text-xs font-semibold text-emerald-700">Strengths</h3>
+                    <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+                      {activeReport.strengths.map((s, i) => (
+                        <li key={i}>• {s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-semibold text-amber-700">Knowledge Gaps</h3>
+                    <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+                      {activeReport.gaps.map((g, i) => (
+                        <li key={i}>• {g}</li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div>
+                    <h3 className="text-xs font-semibold text-blue-700">Next Steps</h3>
+                    <ul className="mt-2 space-y-1.5 text-sm text-slate-700">
+                      {activeReport.recommendations.map((r, i) => (
+                        <li key={i}>• {r}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-200 pt-5">
+                  <h3 className="text-sm font-semibold text-slate-900">
+                    Question-by-Question Transcript
+                  </h3>
+                  <div className="mt-3 divide-y divide-slate-200">
+                    {activeReport.transcript.map((qa, i) => (
+                      <div key={i} className="space-y-2 py-4 first:pt-2 last:pb-0">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="text-sm font-semibold text-slate-900">
+                            Q{i + 1}. {qa.question}
+                          </div>
+                          <span
+                            className={`shrink-0 font-mono text-xs font-semibold tabular-nums ${
+                              qa.score >= 7 ? 'text-emerald-700' : 'text-amber-700'
+                            }`}
+                          >
+                            {qa.score}/10
+                          </span>
+                        </div>
+                        <div className="text-xs text-slate-500">
+                          Concept: {qa.concept}
+                        </div>
+                        <p className="text-sm text-slate-700">
+                          <strong className="font-medium text-slate-900">Your answer:</strong>{' '}
+                          {qa.user_answer}
+                        </p>
+                        <p className="text-sm text-slate-600">
+                          <strong className="font-medium text-slate-900">Evaluation:</strong>{' '}
+                          {qa.feedback}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          <strong className="font-medium text-slate-800">Ideal key points:</strong>{' '}
+                          {qa.ideal_answer_summary}
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="border-t border-slate-100 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setActiveReport(null)}
+                    className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:border-slate-400 hover:text-slate-900 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Start Another Interview
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Interview History Sidebar */}
+        <aside className="rounded-xl border border-slate-200 bg-white lg:col-span-4">
+          <div className="border-b border-slate-200 px-5 py-4">
+            <h2 className="text-sm font-semibold text-slate-900">
+              Interview History ({pastInterviews.length})
+            </h2>
+            <p className="text-xs text-slate-500">
+              Select a past report to review full transcript and feedback.
+            </p>
+          </div>
+          {pastInterviews.length === 0 ? (
+            <div className="px-5 py-8 text-sm text-slate-500">
+              No completed interviews for {plan.topic} yet.
+            </div>
+          ) : (
+            <ul className="divide-y divide-slate-100">
+              {pastInterviews.map((iv) => {
+                const isSelected = activeReport?.id === iv.id;
+                return (
+                  <li key={iv.id}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setQuestions([]);
+                        setActiveReport(iv);
+                      }}
+                      className={`flex w-full items-center justify-between gap-3 px-5 py-3.5 text-left transition-colors cursor-pointer ${
+                        isSelected ? 'bg-blue-50/70' : 'hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate text-sm font-semibold text-slate-900">
+                          {iv.readiness_level}
+                        </div>
+                        <div className="mt-0.5 truncate text-xs text-slate-500 tabular-nums">
+                          <span>{new Date(iv.conducted_at).toLocaleDateString()}</span>
+                          <span className="mx-1.5 text-slate-300" aria-hidden="true">·</span>
+                          <span className="font-mono">{iv.model}</span>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${
+                          iv.overall_score >= 7 ? 'text-emerald-700' : 'text-amber-700'
+                        }`}
+                      >
+                        {iv.overall_score}/10
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </aside>
+      </div>
+    </div>
+  );
+}
